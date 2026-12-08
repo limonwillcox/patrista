@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { isSyncedKey, BOOKMARKS_KEY } from "../server/syncKeys";
 import type { Link as CommentaryLink } from "../src/api/links";
 import { commentaryPassages, mergeSources, type CitingPassage } from "../src/components/FathersThread";
-import { bibleBookmarkId, mergeBookmarks, parseBookmarks, toggleIn, workBookmarkId, type Bookmark } from "../src/lib/bookmarks";
+import { bibleBookmarkId, mergeBookmarks, parseBookmarks, toggleIn, workBookmarkId, workPlaceBookmark, type Bookmark } from "../src/lib/bookmarks";
 import { mergeMarks, countMarks } from "../src/lib/markMerge";
 import { quoteShareText, shareToast, verseShareText } from "../src/lib/share";
 import { storyAt, storyKicker, storyKind, type StoryRow } from "../src/lib/stories";
@@ -81,6 +81,43 @@ describe("bookmarks", () => {
     expect((JSON.parse(mergeMarks(BOOKMARKS_KEY, local, remote)!) as Bookmark[]).map((b) => b.id)).toEqual(["a", "c"]);
     const storage = { length: 1, key: () => BOOKMARKS_KEY, getItem: () => local };
     expect(countMarks(storage)).toBe(1);
+  });
+
+  it("keeps one letter of a collection as its own named place", () => {
+    const letters = {
+      work: { id: "jerome-letters", title: "Letters" },
+      author: { id: "jerome", name: "Jerome" },
+      chapters: [
+        { chapter: 1, heading: "Letter I", slug: "chapter-1" },
+        { chapter: 22, heading: "Letter XXII", slug: "chapter-22" }
+      ]
+    };
+    const kept = workPlaceBookmark(letters, 22);
+    expect(kept.id).toBe("work:jerome-letters:22");
+    expect(kept.title).toBe("Letters — Letter XXII");
+    expect(kept.note).toBe("Jerome");
+    expect(kept.path).toBe("/fathers/jerome/jerome-letters/chapter-22/");
+    expect(workPlaceBookmark(letters, 1).id).not.toBe(kept.id);
+  });
+
+  it("keeps one book of a multi-book work as its own named place", () => {
+    const confessions = {
+      work: { id: "confessions", title: "The Confessions" },
+      author: { id: "augustine", name: "Augustine of Hippo" },
+      chapters: [
+        { chapter: 1, heading: "Book I", slug: "chapter-1" },
+        { chapter: 3, heading: "Book III", slug: "chapter-3" }
+      ]
+    };
+    const kept = workPlaceBookmark(confessions, 3);
+    expect(kept.id).toBe("work:confessions:3");
+    expect(kept.title).toBe("The Confessions — Book III");
+    expect(kept.path).toBe("/fathers/augustine/confessions/chapter-3/");
+  });
+
+  it("still reads a bookmark stored before letters were named", () => {
+    const raw = JSON.stringify([{ id: "work:jerome-letters:1", title: "Letters", path: "/read?work=jerome-letters", at: 1 }]);
+    expect(parseBookmarks(raw).map((b) => b.id)).toEqual(["work:jerome-letters:1"]);
   });
 });
 

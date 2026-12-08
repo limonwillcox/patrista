@@ -105,6 +105,9 @@ function SiteMenu() {
               Bookmarks
             </Link>
           ) : null}
+          <Link className="site-menu-item" to="/reading-history">
+            Reading history
+          </Link>
           <AccountLink kind="menu" />
           <div className="site-menu-sep" role="separator" />
           <div className="site-menu-row">
@@ -155,6 +158,9 @@ function HeaderTools() {
           Bookmarks
         </Link>
       ) : null}
+      <Link className="header-link" to="/reading-history">
+        Reading history
+      </Link>
       <AccountLink kind="header" />
       <span className="header-sep" aria-hidden="true" />
       <div className="header-size" role="group" aria-label="Text size">

@@ -72,6 +72,7 @@ beforeEach(() => {
 describe("synced keys", () => {
   it("accepts marks and nothing else", () => {
     expect(isSyncedKey("patrista-bible-highlights-v1")).toBe(true);
+    expect(isSyncedKey("patrista-reading-history-v1")).toBe(true);
     expect(isSyncedKey("fg-note-confessions")).toBe(true);
     expect(isSyncedKey("fg-hl-confessions")).toBe(true);
     expect(isSyncedKey("fg-note-")).toBe(false);

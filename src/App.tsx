@@ -33,6 +33,7 @@ const privacy = page(() => import("./pages/PrivacyPage").then((m) => m.PrivacyPa
 const give = page(() => import("./pages/GivePage").then((m) => m.GivePage));
 const fixes = page(() => import("./pages/FixesPage").then((m) => m.FixesPage));
 const bookmarks = page(() => import("./pages/BookmarksPage").then((m) => m.BookmarksPage));
+const readingHistory = page(() => import("./pages/ReadingHistoryPage").then((m) => m.ReadingHistoryPage));
 
 const BY_NAME: Record<string, Loader> = {
   read: read.load,
@@ -48,7 +49,8 @@ const BY_NAME: Record<string, Loader> = {
   privacy: privacy.load,
   give: give.load,
   fixes: fixes.load,
-  bookmarks: bookmarks.load
+  bookmarks: bookmarks.load,
+  "reading-history": readingHistory.load
 };
 
 /** The file for the page at this address, if it has one of its own. Mirrors the routes below. */
@@ -115,6 +117,7 @@ export function App() {
             <Route path="/give" element={<give.Page />} />
             <Route path="/fixes" element={<fixes.Page />} />
             <Route path="/bookmarks" element={<bookmarks.Page />} />
+            <Route path="/reading-history" element={<readingHistory.Page />} />
             <Route path="*" element={<CatchAll />} />
           </Routes>
         </Suspense>

@@ -1,4 +1,11 @@
-import { BIBLE_HIGHLIGHTS_KEY, BOOKMARKS_KEY, NOTE_PREFIX, SAVED_CONNECTIONS_KEY, WORK_HIGHLIGHTS_PREFIX } from "../../server/syncKeys";
+import {
+  BIBLE_HIGHLIGHTS_KEY,
+  BOOKMARKS_KEY,
+  NOTE_PREFIX,
+  READING_HISTORY_KEY,
+  SAVED_CONNECTIONS_KEY,
+  WORK_HIGHLIGHTS_PREFIX
+} from "../../server/syncKeys";
 
 /**
  * Two browsers changed the same marks before either heard from the other. Join them so nothing a
@@ -13,8 +20,8 @@ export function mergeMarks(key: string, local: string | null, remote: string | n
     if (key === BIBLE_HIGHLIGHTS_KEY) {
       return JSON.stringify({ ...(JSON.parse(remote) as object), ...(JSON.parse(local) as object) });
     }
-    if (key === BOOKMARKS_KEY) {
-      // Every place once, the newer copy of each, newest first (the same join as src/lib/bookmarks.ts).
+    if (key === BOOKMARKS_KEY || key === READING_HISTORY_KEY) {
+      // Every place once, the newer copy of each, newest first (the same join as bookmarks and history).
       type Mark = { id: string; at?: number };
       const by = new Map<string, Mark>();
       for (const b of [...(JSON.parse(remote) as Mark[]), ...(JSON.parse(local) as Mark[])]) {

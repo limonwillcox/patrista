@@ -8,6 +8,7 @@ import { chapterPublicPath, englishParagraphs } from "../../lib/fatherPaths";
 import { clavisUrl, formatClavisNumber } from "../../lib/clavis";
 import { KEY_WORKS, formatWords, readingTime } from "../../lib/keyWorks";
 import { loadLastRead } from "../../lib/lastRead";
+import { markReadJump } from "../../lib/readScroll";
 import { formatCentury, writingCategory } from "../../lib/libraryHover";
 import { readPath } from "../../lib/workSlugs";
 import { FORM_NOTES, manuscriptForm, workCentury } from "../../lib/manuscriptForm";
@@ -17,7 +18,6 @@ import type { LeafState } from "../manuscript/ManuscriptLeaf";
 import { useManuscripts } from "../../lib/useManuscripts";
 import { setStoredBookStage, storedBookStage, type BookStage } from "../../lib/prefs";
 import { loadBookText } from "../../lib/bookText";
-import { PRINT_EDITIONS } from "../../lib/printEditions";
 import { webglAvailable } from "../../three/support";
 import { HUE_LEATHER, authorHue } from "./BookSpine";
 
@@ -230,7 +230,8 @@ export function BookViewer({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose, onStep, prev, next]);
 
-  function read(href: string) {
+  function read(href: string, jump = false) {
+    if (jump) markReadJump();
     if (reduced) {
       navigate(href);
       return;
@@ -317,7 +318,7 @@ export function BookViewer({
                 aria-label={"Start reading " + work.title}
                 onMouseEnter={() => setCoverOpen(true)}
                 onFocus={() => setCoverOpen(true)}
-                onClick={() => read(startHref)}
+                onClick={() => read(startHref, true)}
               >
                 <span className="bv-3d">
                   <span className="bv-edge" aria-hidden="true" />
@@ -427,7 +428,7 @@ export function BookViewer({
           </dl>
           {work.blurb ? <p className="bv-blurb">{work.blurb}</p> : null}
           <div className="bv-actions">
-            <button type="button" className="bv-primary" onClick={() => read(startHref)}>
+            <button type="button" className="bv-primary" onClick={() => read(startHref, true)}>
               Start reading
             </button>
             {resume ? (
@@ -452,11 +453,6 @@ export function BookViewer({
             {msPage && leafState !== "error" ? null : (
               <ManuscriptButton className="bv-link" workId={work.id} title={work.title} prefetchOn={msPage ? "hover" : "mount"} />
             )}
-            {PRINT_EDITIONS[work.id] ? (
-              <a className="bv-link" href={PRINT_EDITIONS[work.id].url} target="_blank" rel="sponsored nofollow noopener">
-                Get the hardcover ↗
-              </a>
-            ) : null}
           </div>
           {outline && outline.chapters.length > 1 ? (
             <details className="bv-toc">
@@ -464,7 +460,9 @@ export function BookViewer({
               <ol>
                 {outline.chapters.map((c) => (
                   <li key={c.chapter}>
-                    <Link to={chapterHref(outline, c.slug)}>{c.heading}</Link>
+                    <Link to={chapterHref(outline, c.slug)} onClick={() => markReadJump()}>
+                      {c.heading}
+                    </Link>
                   </li>
                 ))}
               </ol>

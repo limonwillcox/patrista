@@ -8,8 +8,18 @@ import {
   type PointerEvent as ReactPointerEvent,
   type TouchEvent as ReactTouchEvent
 } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { saveLastBible } from "../lib/lastRead";
+import {
+  captureBibleScroll,
+  clearReadJump,
+  jumpFromState,
+  loadBibleScroll,
+  peekReadJump,
+  pinScrollPlace,
+  saveBibleScroll,
+  shouldRestoreBible
+} from "../lib/readScroll";
 import { fetchBibleChapter, fetchBibleManifest, type BibleChapterPayload, type BibleManifestBook } from "../api/client";
 import { fetchChapterCounts } from "../api/links";
 import { fetchChapterCitations } from "../api/scripture";
@@ -102,6 +112,7 @@ function versesIn(range: Range): number[] {
 
 export function BiblePage() {
   const { showToast } = useApp();
+  const location = useLocation();
   const [params, setParams] = useSearchParams();
   const book = params.get("book") || "jo";
   const chapter = Math.max(1, Number(params.get("chapter") || 1));
@@ -154,6 +165,11 @@ export function BiblePage() {
     stored<View>(VIEW_KEY, (v) => v === "both" || v === "text" || v === "study", "both", (v) => v as View)
   );
   const layoutRef = useRef<HTMLDivElement>(null);
+  const versesRef = useRef<HTMLDivElement>(null);
+  const restoredScrollRef = useRef(false);
+  const readyToSaveScroll = useRef(false);
+  const pinScrollStop = useRef<(() => void) | null>(null);
+  const chosenJump = jumpFromState(location.state) || peekReadJump();
 
   useEffect(() => save(SPLIT_KEY, String(Math.round(split))), [split]);
   useEffect(() => save(VIEW_KEY, view), [view]);
@@ -305,6 +321,51 @@ export function BiblePage() {
 
   // Remember the chapter, so the Bible tab reopens here.
   useEffect(() => saveLastBible(params), [params]);
+
+  const scrollChapterRef = useRef(book + ":" + chapter);
+  useLayoutEffect(() => {
+    const key = book + ":" + chapter;
+    if (scrollChapterRef.current === key) return;
+    scrollChapterRef.current = key;
+    restoredScrollRef.current = false;
+    readyToSaveScroll.current = false;
+  }, [book, chapter]);
+
+  useLayoutEffect(() => {
+    if (restoredScrollRef.current || !payload) return;
+    const saved = loadBibleScroll();
+    if (!shouldRestoreBible(saved, book, chapter, { verse: verseParam, jump: chosenJump })) {
+      restoredScrollRef.current = true;
+      readyToSaveScroll.current = true;
+      return;
+    }
+    restoredScrollRef.current = true;
+    readyToSaveScroll.current = true;
+    pinScrollStop.current?.();
+    pinScrollStop.current = pinScrollPlace(saved!.verse, saved!);
+  }, [payload, book, chapter, verseParam, chosenJump]);
+
+  useEffect(() => {
+    const persist = () => {
+      if (!readyToSaveScroll.current || !versesRef.current) return;
+      saveBibleScroll(captureBibleScroll(versesRef.current, book, chapter));
+      clearReadJump();
+    };
+    const onScroll = () => persist();
+    const onHide = () => {
+      if (document.visibilityState === "hidden") persist();
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("pagehide", persist);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      persist();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pagehide", persist);
+      document.removeEventListener("visibilitychange", onHide);
+      pinScrollStop.current?.();
+    };
+  }, [book, chapter]);
 
   // A link from a Father's footnote (?verse=4): open that verse and its commentary once the chapter is in.
   useEffect(() => {
@@ -700,6 +761,7 @@ export function BiblePage() {
               <>
               {activeTranslation?.notice ? <p className="bible-translation-note">{activeTranslation.notice}</p> : null}
               <div
+                ref={versesRef}
                 className={"bible-verses" + (picking ? " is-picking" : "")}
                 onKeyUp={(e) => e.shiftKey && onTextMouseUp()}
               >

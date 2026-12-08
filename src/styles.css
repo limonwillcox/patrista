@@ -636,6 +636,16 @@ body.browse-library .site-footer { display: none; }
   text-overflow: ellipsis;
   min-width: 0;
 }
+.read-chapter-bookmark {
+  flex: none;
+  width: 36px;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  color: inherit;
+}
+.read-chapter-bookmark:hover { background: rgba(243, 226, 168, 0.12); color: inherit; }
+.read-chapter-bookmark.is-on { color: inherit; }
 .read-chapter-list {
   pointer-events: auto;
   padding: 4px 0;
@@ -1498,6 +1508,13 @@ button.read-download-item { appearance: none; }
   color: var(--muted); font-weight: 700; margin: 0 0 4px;
 }
 .book-chapter .heading { margin-top: 0; }
+.read-chapter-head {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+.read-chapter-head .heading { margin-bottom: 8px; }
+.read-chapter-head .read-bookmark { flex: none; }
 .version-name { color: var(--muted); font-size: 14px; }
 .passage {
   font-family: var(--serif); font-size: var(--read-size); line-height: 1.7;
@@ -4465,29 +4482,6 @@ html[data-theme="night"] .fathers-card-link:focus-visible {
     height: 220px;
   }
 }
-/* Hardcover placeholder: left gutter under the logo on wide screens, hidden otherwise */
-.read-hardcover-dock {
-  display: none;
-}
-/* The dock wrappers pass clicks through (pointer-events: none); the link itself must take them. */
-.read-hardcover-bar { pointer-events: auto; }
-@media (min-width: 1280px) {
-  .read-hardcover-dock {
-    display: block;
-    position: fixed;
-    top: calc(var(--header) + 12px);
-    left: calc(var(--rail) + 12px);
-    z-index: 32;
-    width: 172px;
-  }
-  .read-hardcover-bar {
-    padding: 6px 10px;
-    white-space: nowrap;
-    text-decoration: none;
-  }
-  .read-hardcover-bar:hover { color: #fff; text-decoration: none; }
-}
-
 /* Light mode: linen docks and library panels. Night mode keeps the dark wood look above. */
 html:not([data-theme="night"]) .read-chapter-bar,
 html:not([data-theme="night"]) .read-chapter-list,
@@ -4508,6 +4502,7 @@ html:not([data-theme="night"]) .read-chapter-list a.is-current {
 }
 html:not([data-theme="night"]) .read-chapter-prev:hover:not(:disabled),
 html:not([data-theme="night"]) .read-chapter-next:hover:not(:disabled),
+html:not([data-theme="night"]) .read-chapter-bookmark:hover,
 html:not([data-theme="night"]) .read-dict-bar:hover,
 html:not([data-theme="night"]) .read-note-tools button:hover {
   background: var(--linen-hover);
@@ -4530,20 +4525,6 @@ html:not([data-theme="night"]) .lib-inspect-era {
   box-shadow: 0 8px 24px rgba(58, 36, 18, 0.18);
 }
 
-/* Give: inline sample of the reader's Get the Hardcover button */
-.give-hardcover-sample {
-  display: inline-flex;
-  width: auto;
-  min-height: 0;
-  padding: 0.12em 0.45em 0.16em;
-  vertical-align: middle;
-  font-size: 0.62em;
-  line-height: 1.2;
-  white-space: nowrap;
-  cursor: pointer;
-  text-decoration: none;
-}
-
 /* Dock tabs: each box carries its icon tab on its outer edge. Closed, the box rolls up into the tab. */
 .dock-notched {
   display: grid;
@@ -4563,7 +4544,6 @@ html:not([data-theme="night"]) .lib-inspect-era {
   transition: opacity 0.2s ease, visibility 0s linear 0s;
 }
 .read-docks .dock-notched-body > * { min-width: calc(min(280px, calc(100vw - var(--rail) - 32px)) - 16px); }
-.read-hardcover-dock .dock-notched-body > * { min-width: 156px; }
 .dock-notched.is-closed .dock-notched-body {
   opacity: 0;
   visibility: hidden;
@@ -5062,9 +5042,6 @@ html[data-theme="night"] .read-lang button[aria-pressed="true"] { background: #e
 @media (prefers-reduced-motion: reduce) {
   .para-flash { animation: none; background-color: rgba(240, 200, 90, 0.3); }
 }
-
-/* Side by side needs the left gutter too. */
-.read-page.is-parallel .read-hardcover-dock { display: none; }
 
 /* ===== Search ===== */
 .booklist.open:has(.booklist-fulltext) { grid-template-rows: auto minmax(0, 420px); }

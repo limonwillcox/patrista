@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { accountsEnabled, useAccount } from "../lib/account";
 import { removeBookmark, useBookmarks } from "../lib/bookmarks";
+import { markReadJump } from "../lib/readScroll";
 import { useApp } from "../context/AppContext";
 
 /** The places a reader has kept, newest first. */
@@ -19,7 +20,7 @@ export function BookmarksPage() {
         <ul className="bookmarks-list">
           {marks.map((b) => (
             <li key={b.id}>
-              <Link className="bookmarks-link" to={b.path}>
+              <Link className="bookmarks-link" to={b.path} onClick={() => markReadJump()}>
                 <span className="bookmarks-title">{b.title}</span>
                 {b.note ? <span className="bookmarks-note">{b.note}</span> : null}
               </Link>

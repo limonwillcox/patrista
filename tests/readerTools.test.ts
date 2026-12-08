@@ -1,10 +1,11 @@
 import { readFileSync } from "fs";
 import { join } from "path";
 import { describe, expect, it } from "vitest";
-import { isSyncedKey, BOOKMARKS_KEY } from "../server/syncKeys";
+import { isSyncedKey, BOOKMARKS_KEY, READING_HISTORY_KEY } from "../server/syncKeys";
 import type { Link as CommentaryLink } from "../src/api/links";
 import { commentaryPassages, mergeSources, type CitingPassage } from "../src/components/FathersThread";
-import { bibleBookmarkId, mergeBookmarks, parseBookmarks, toggleIn, workBookmarkId, type Bookmark } from "../src/lib/bookmarks";
+import { bibleBookmarkId, mergeBookmarks, parseBookmarks, toggleIn, workBookmarkId, workPlaceBookmark, type Bookmark } from "../src/lib/bookmarks";
+import { HISTORY_MAX, mergeHistory, parseHistory, recordIn, type HistoryEntry } from "../src/lib/readingHistory";
 import { mergeMarks, countMarks } from "../src/lib/markMerge";
 import { quoteShareText, shareToast, verseShareText } from "../src/lib/share";
 import { storyAt, storyKicker, storyKind, type StoryRow } from "../src/lib/stories";
@@ -81,6 +82,94 @@ describe("bookmarks", () => {
     expect((JSON.parse(mergeMarks(BOOKMARKS_KEY, local, remote)!) as Bookmark[]).map((b) => b.id)).toEqual(["a", "c"]);
     const storage = { length: 1, key: () => BOOKMARKS_KEY, getItem: () => local };
     expect(countMarks(storage)).toBe(1);
+  });
+
+  it("keeps one letter of a collection as its own named place", () => {
+    const letters = {
+      work: { id: "jerome-letters", title: "Letters" },
+      author: { id: "jerome", name: "Jerome" },
+      chapters: [
+        { chapter: 1, heading: "Letter I", slug: "chapter-1" },
+        { chapter: 22, heading: "Letter XXII", slug: "chapter-22" }
+      ]
+    };
+    const kept = workPlaceBookmark(letters, 22);
+    expect(kept.id).toBe("work:jerome-letters:22");
+    expect(kept.title).toBe("Letters — Letter XXII");
+    expect(kept.note).toBe("Jerome");
+    expect(kept.path).toBe("/fathers/jerome/jerome-letters/chapter-22/");
+    expect(workPlaceBookmark(letters, 1).id).not.toBe(kept.id);
+  });
+
+  it("keeps one book of a multi-book work as its own named place", () => {
+    const confessions = {
+      work: { id: "confessions", title: "The Confessions" },
+      author: { id: "augustine", name: "Augustine of Hippo" },
+      chapters: [
+        { chapter: 1, heading: "Book I", slug: "chapter-1" },
+        { chapter: 3, heading: "Book III", slug: "chapter-3" }
+      ]
+    };
+    const kept = workPlaceBookmark(confessions, 3);
+    expect(kept.id).toBe("work:confessions:3");
+    expect(kept.title).toBe("The Confessions — Book III");
+    expect(kept.path).toBe("/fathers/augustine/confessions/chapter-3/");
+  });
+
+  it("still reads a bookmark stored before letters were named", () => {
+    const raw = JSON.stringify([{ id: "work:jerome-letters:1", title: "Letters", path: "/read?work=jerome-letters", at: 1 }]);
+    expect(parseBookmarks(raw).map((b) => b.id)).toEqual(["work:jerome-letters:1"]);
+  });
+});
+
+describe("reading history", () => {
+  const visit = (id: string, at: number): HistoryEntry => ({ id, title: id, note: "Augustine", path: "/" + id, at });
+
+  it("keeps one row per work and chapter and puts the latest visit first", () => {
+    const one = recordIn([], visit("work:confessions:1", 1));
+    expect(one.map((e) => e.id + "@" + e.at)).toEqual(["work:confessions:1@1"]);
+    const two = recordIn(one, visit("work:confessions:2", 2));
+    expect(two.map((e) => e.id + "@" + e.at)).toEqual(["work:confessions:2@2", "work:confessions:1@1"]);
+    const back = recordIn(two, visit("work:confessions:1", 9));
+    expect(back.map((e) => e.id + "@" + e.at)).toEqual(["work:confessions:1@9", "work:confessions:2@2"]);
+  });
+
+  it("does not grow a new row for the same place on a later visit", () => {
+    const list = recordIn([visit("work:confessions:1", 1)], visit("work:confessions:1", 4));
+    expect(list).toHaveLength(1);
+    expect(list[0].at).toBe(4);
+  });
+
+  it("drops the oldest visits once the list is full", () => {
+    let list: HistoryEntry[] = [];
+    for (let i = 1; i <= HISTORY_MAX + 2; i++) list = recordIn(list, visit("work:x:" + i, i));
+    expect(list).toHaveLength(HISTORY_MAX);
+    expect(list[0].id).toBe("work:x:" + (HISTORY_MAX + 2));
+    expect(list.some((e) => e.id === "work:x:1")).toBe(false);
+  });
+
+  it("reads only well-formed visits from storage", () => {
+    expect(parseHistory(null)).toEqual([]);
+    expect(parseHistory("not json")).toEqual([]);
+    expect(parseHistory('{"id":"x"}')).toEqual([]);
+    const kept = parseHistory(
+      JSON.stringify([visit("work:confessions:3", 1), { id: "x" }, { id: "y", title: "Y", path: "https://elsewhere.example/" }])
+    );
+    expect(kept.map((e) => e.id)).toEqual(["work:confessions:3"]);
+  });
+
+  it("joins two browsers' lists without losing or doubling a place", () => {
+    const joined = mergeHistory([visit("a", 5), visit("b", 1)], [visit("b", 9), visit("c", 3)]);
+    expect(joined.map((e) => e.id + "@" + e.at)).toEqual(["b@9", "a@5", "c@3"]);
+  });
+
+  it("follows the reader's account like bookmarks, without counting as a mark", () => {
+    expect(isSyncedKey(READING_HISTORY_KEY)).toBe(true);
+    const local = JSON.stringify([visit("a", 5)]);
+    const remote = JSON.stringify([visit("c", 3)]);
+    expect((JSON.parse(mergeMarks(READING_HISTORY_KEY, local, remote)!) as HistoryEntry[]).map((e) => e.id)).toEqual(["a", "c"]);
+    const storage = { length: 1, key: () => READING_HISTORY_KEY, getItem: () => local };
+    expect(countMarks(storage)).toBe(0);
   });
 });
 

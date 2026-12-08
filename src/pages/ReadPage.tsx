@@ -2,11 +2,21 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { originalOf, translationsOf } from "../../server/query";
 import { saveLastRead } from "../lib/lastRead";
+import { recordReading } from "../lib/readingHistory";
+import {
+  captureWorkScroll,
+  clearReadJump,
+  jumpFromState,
+  loadWorkScroll,
+  peekReadJump,
+  pinScrollPlace,
+  saveWorkScroll,
+  shouldRestoreWork
+} from "../lib/readScroll";
 import type { Passage, WorkChapterMeta, WorkOutline } from "../../server/types";
 import { fetchChapter, fetchWork } from "../api/client";
 import { ChapterDock } from "../components/ChapterDock";
 import { DictionaryDock } from "../components/DictionaryDock";
-import { HardcoverDock } from "../components/HardcoverDock";
 import { WorkOverview } from "../components/WorkOverview";
 import { ManuscriptButton } from "../components/manuscript/ManuscriptButton";
 import { useManuscripts } from "../lib/useManuscripts";
@@ -18,7 +28,7 @@ import { chapterAtReadingLine } from "../lib/readDocks";
 import { OriginalParas, TranslationParas, type ParaMenuTarget } from "../components/reader/Paragraphs";
 import { copyText } from "../lib/clipboard";
 import { BookmarkButton } from "../components/BookmarkButton";
-import { workBookmarkId } from "../lib/bookmarks";
+import { workBookmarkId, workPlaceBookmark } from "../lib/bookmarks";
 import { bibliography, bibliographyHtml, editionFor, hashChapter, hashParagraph, paraAnchor, quoteWithCitation, quoteWithCitationHtml, shareText, translatorFor } from "../lib/readAnchors";
 import { saintName } from "../lib/saintName";
 import { attributionText, citationAuthor, hasAttribution } from "../../server/workMeta";
@@ -226,6 +236,7 @@ export function ReadPage() {
   );
   const jumpChapter = params.get("chapter") || "";
   const findTerm = params.get("hl") || "";
+  const chosenJump = jumpFromState(location.state) || peekReadJump();
   const [paraMenu, setParaMenu] = useState<ParaMenuTarget | null>(null);
   const langView: LangView = mode === "original" ? "original" : parallel ? "parallel" : "translation";
   const [outline, setOutline] = useState<WorkOutline | null>(null);
@@ -251,6 +262,12 @@ export function ReadPage() {
   const [currentChapter, setCurrentChapter] = useState(1);
   const jumpedRef = useRef<string | null>(null);
   const pendingJump = useRef<number | null>(null);
+  const historyWork = useRef<string | null>(null);
+  const savedScrollRef = useRef(loadWorkScroll());
+  const restoredScrollRef = useRef(false);
+  const readyToSaveScroll = useRef(false);
+  const currentChapterRef = useRef(1);
+  const pinStop = useRef<(() => void) | null>(null);
   textsRef.current = texts;
 
   function jumpToChapter(n: number) {
@@ -328,6 +345,14 @@ export function ReadPage() {
     return outline.chapters[0]?.chapter ?? null;
   }, [outline, onChapterRoute, routeSlug, location.hash, jumpChapter]);
 
+  const restoringScroll =
+    entryChapter != null &&
+    shouldRestoreWork(savedScrollRef.current, workId, entryChapter, {
+      hash: location.hash,
+      hl: findTerm,
+      jump: chosenJump
+    });
+
   const loadChapter = useCallback((n: number) => {
     if (textsRef.current.has(n)) return Promise.resolve();
     const existing = inflightPromises.current.get(n);
@@ -375,6 +400,15 @@ export function ReadPage() {
     jumpedRef.current = null;
   }, [workId]);
 
+  const scrollWorkRef = useRef(workId);
+  useLayoutEffect(() => {
+    if (scrollWorkRef.current === workId) return;
+    scrollWorkRef.current = workId;
+    savedScrollRef.current = loadWorkScroll();
+    restoredScrollRef.current = false;
+    readyToSaveScroll.current = false;
+  }, [workId]);
+
   // Load the entry chapter (and its neighbours) as soon as the outline is known. This must not wait
   // for the entry chapter's own text: on a cold landing at /fathers/<author>/<work>/<chapter>/ nothing
   // else fetches it, so gating on texts.has(entryChapter) left every chapter body blank.
@@ -384,7 +418,7 @@ export function ReadPage() {
   }, [entryChapter, loadAround]);
 
   useLayoutEffect(() => {
-    if (!outline || !onChapterRoute || entryChapter == null) return;
+    if (!outline || !onChapterRoute || entryChapter == null || restoringScroll) return;
     const jumpKey = workId + ":path:" + entryChapter;
     if (jumpedRef.current === jumpKey) return;
     const el = document.getElementById("ch-" + entryChapter);
@@ -393,13 +427,50 @@ export function ReadPage() {
     // Keep the chapter pinned while its text and the chapter above it load in.
     pendingJump.current = entryChapter;
     el.scrollIntoView({ behavior: "auto", block: "start" });
-  }, [outline, onChapterRoute, entryChapter, workId]);
+  }, [outline, onChapterRoute, entryChapter, workId, restoringScroll]);
 
-  // Remember the open work and chapter so the Read tab returns here.
+  // Remember the open work and chapter so the Read tab returns here, and keep a history of visits.
+  // Wait until currentChapter matches the chapter we opened, so the default "1" is not stored first.
   useEffect(() => {
     if (!outline || outline.work.id !== workId) return;
     saveLastRead(workId, currentChapter);
-  }, [outline, workId, currentChapter]);
+    const opened = entryChapter ?? outline.chapters[0]?.chapter;
+    if (historyWork.current !== workId) {
+      if (opened != null && currentChapter !== opened) return;
+      historyWork.current = workId;
+    }
+    const meta = outline.chapters.find((c) => c.chapter === currentChapter);
+    const many = outline.chapters.length > 1;
+    recordReading({
+      id: workBookmarkId(workId, many ? currentChapter : 1),
+      title: outline.work.title + (many && meta?.heading ? " — " + meta.heading : ""),
+      note: outline.author.name,
+      path:
+        many && meta?.slug
+          ? chapterPublicPath(outline.author.id, workId, meta.slug)
+          : readPath(workId) + (many ? "#ch-" + currentChapter : "")
+    });
+  }, [outline, workId, currentChapter, entryChapter]);
+  currentChapterRef.current = currentChapter;
+
+  // Temporary scroll bookmark: put the page back where it was, unless this load is a real jump.
+  useLayoutEffect(() => {
+    if (restoredScrollRef.current) return;
+    if (!restoringScroll || !savedScrollRef.current) {
+      if (outline && entryChapter != null) {
+        restoredScrollRef.current = true;
+        readyToSaveScroll.current = true;
+      }
+      return;
+    }
+    if (!texts.has(savedScrollRef.current.chapter)) return;
+    restoredScrollRef.current = true;
+    readyToSaveScroll.current = true;
+    pendingJump.current = null;
+    setCurrentChapter(savedScrollRef.current.chapter);
+    pinStop.current?.();
+    pinStop.current = pinScrollPlace(savedScrollRef.current.para, savedScrollRef.current);
+  }, [restoringScroll, texts, outline, entryChapter]);
 
   useEffect(() => {
     if (!outline) return;
@@ -424,6 +495,10 @@ export function ReadPage() {
       });
       const n = chapterAtReadingLine(rects, line);
       if (n != null) setCurrentChapter(n);
+      if (readyToSaveScroll.current) {
+        saveWorkScroll(captureWorkScroll(root, workId, n ?? currentChapterRef.current));
+        clearReadJump();
+      }
       if (!onChapterRoute || n == null) return;
       const slug = slugs.get(n);
       if (!slug) return;
@@ -446,7 +521,25 @@ export function ReadPage() {
       window.removeEventListener("scroll", onScroll);
       if (frame) window.cancelAnimationFrame(frame);
     };
-  }, [outline, onChapterRoute]);
+  }, [outline, onChapterRoute, workId]);
+
+  useEffect(() => {
+    const persist = () => {
+      if (!readyToSaveScroll.current || !pageRef.current) return;
+      saveWorkScroll(captureWorkScroll(pageRef.current, workId, currentChapterRef.current));
+      clearReadJump();
+    };
+    const onHide = () => {
+      if (document.visibilityState === "hidden") persist();
+    };
+    window.addEventListener("pagehide", persist);
+    document.addEventListener("visibilitychange", onHide);
+    return () => {
+      persist();
+      window.removeEventListener("pagehide", persist);
+      document.removeEventListener("visibilitychange", onHide);
+    };
+  }, [workId]);
 
   useEffect(() => {
     if (!outline || entryChapter == null || !texts.has(entryChapter) || !pageRef.current) return;
@@ -465,7 +558,7 @@ export function ReadPage() {
   }, [outline, entryChapter, texts, loadAround]);
 
   useEffect(() => {
-    if (onChapterRoute || !outline) return;
+    if (onChapterRoute || !outline || restoringScroll) return;
     // A paragraph link scrolls to its paragraph (below), not to the top of its chapter.
     if (hashParagraph(location.hash)) return;
     const target = String(hashChapter(location.hash) ?? jumpChapter);
@@ -484,7 +577,7 @@ export function ReadPage() {
       el.scrollIntoView({ behavior: "auto", block: "start" });
     }, 50);
     return () => window.clearTimeout(t);
-  }, [jumpChapter, location.hash, workId, outline, onChapterRoute, loadAround]);
+  }, [jumpChapter, location.hash, workId, outline, onChapterRoute, loadAround, restoringScroll]);
 
   useLayoutEffect(() => {
     const n = pendingJump.current;
@@ -521,7 +614,6 @@ export function ReadPage() {
   }, []);
 
   // Keep one element centred while chapters above it load and push it down; stop when the reader scrolls.
-  const pinStop = useRef<(() => void) | null>(null);
   const pinElement = useCallback((el: HTMLElement) => {
     pinStop.current?.();
     pendingJump.current = null;
@@ -764,20 +856,12 @@ export function ReadPage() {
     await shareQuote(quote, parts);
   }
 
-  /** The chapter in view as a place to come back to. */
+  /** The letter or book in view as a place to come back to. */
   function bookmarkOf(chapter: number) {
-    const meta = outline?.chapters.find((c) => c.chapter === chapter);
-    const many = (outline?.chapters.length ?? 0) > 1;
-    const workId = outline?.work.id ?? "";
-    return {
-      id: workBookmarkId(workId, many ? chapter : 1),
-      title: (outline?.work.title ?? "") + (many && meta?.heading ? " — " + meta.heading : ""),
-      note: outline?.author.name ?? "",
-      path:
-        outline && many && meta?.slug
-          ? chapterPublicPath(outline.author.id, workId, meta.slug)
-          : readPath(workId) + (many ? "#ch-" + chapter : "")
-    };
+    if (!outline) {
+      return { id: "", title: "", note: "", path: "/" };
+    }
+    return workPlaceBookmark(outline, chapter);
   }
 
   async function copyViewCitation() {
@@ -821,6 +905,7 @@ export function ReadPage() {
               currentChapter={currentChapter}
               onJump={jumpToChapter}
               onJumpSub={jumpToSub}
+              mark={bookmarkOf(currentChapter)}
             />
           </DockNotch>
         ) : null}
@@ -854,7 +939,6 @@ export function ReadPage() {
               </>
             ) : null}
           </div>
-          <HardcoverDock workId={outline.work.id} />
         </div>
         {hasOriginal ? (
           <div className="read-lang" role="group" aria-label="Language">
@@ -880,7 +964,10 @@ export function ReadPage() {
             data-ch={p.chapter}
             key={p.chapter}
           >
-            <h2 className="heading">{p.heading}</h2>
+            <div className="read-chapter-head">
+              <h2 className="heading">{p.heading}</h2>
+              <BookmarkButton className="read-bookmark" mark={bookmarkOf(p.chapter)} />
+            </div>
             <ChapterMount workId={outline.work.id}>
               {passage ? (
                 <ChapterBody passage={passage} preferred={preferred} versions={versions} view={hasOriginal ? langView : "translation"} onMenu={setParaMenu} />

@@ -1873,6 +1873,78 @@ export function abridgement(paras: string[]): "" | "summary" | "omitted" {
   return "";
 }
 
+/**
+ * NPNF prints a Fremantle/Schaff synopsis before many letters (date, addressee, what the letter is
+ * about). That is editor's matter, not the Father. A unit that is only that précis is left for
+ * abridgement() to mark "summary only in this edition".
+ *
+ * When the letter itself is numbered from "1.", everything before that number is the editor's
+ * headnote (often a third-person life of the addressee). Salutations ("X sends greeting", "To N.")
+ * belong to the letter and stay.
+ */
+const LETTER_HEADNOTE_OPENING_RE =
+  /^(?:This letter\b|This \(written\b|A letter from\b|A letter of\b|A letter to\b|A bantering letter\b|In this (?:his |her )?letter\b|The (?:subject|theme) of this letter\b|An interesting letter\b|A very interesting letter\b|A friendly letter\b|A calm letter\b|A short note\b|A fragment of a letter\b|An explanation of\b|An (?:effort|appeal|invitation)\b|A letter of (?:consolation|guidance|introduction|remonstrance|instructions)\b|Perhaps the most famous\b|Not only the first of the letters\b|Written (?:from|at|in|a few months)\b|Sent to\b|Jerome (?:writes|narrates|lays down|encloses|forwards|now writes|replies|defends|urges|draws|thanks|invites|refutes|having written)\b|Jerome's reply\b)/i;
+
+const LETTER_SALUTATION_RE =
+  /\bsends greeting\b/i;
+const LETTER_TO_LINE_RE =
+  /^(?:To (?:the |his |her |my |our |a )?[A-ZÀ-Þ]|(?:Jerome|Basil|Augustine|Augustin|Leo|Alypius|Paulinus|Theophilus|Epiphanius|Damasus|Rufinus)(?:\s+and\b[^,]{0,40})?\s+to\b)/i;
+
+function oneLine(para: string): string {
+  return para.replace(/\s+/g, " ").trim();
+}
+
+export function isLetterSalutation(para: string): boolean {
+  const t = oneLine(para);
+  return LETTER_SALUTATION_RE.test(t) || LETTER_TO_LINE_RE.test(t);
+}
+
+export function isLetterHeadnote(para: string): boolean {
+  const t = oneLine(para);
+  if (!t || /^\d+\.\s/.test(t)) return false;
+  if (isLetterSalutation(t)) return false;
+  if (/^\(a\.d\.\s/i.test(t) && t.length < 40) return true;
+  if (LETTER_HEADNOTE_OPENING_RE.test(t)) return true;
+  if (t.length < 200 && /\bof the same date as the preceding\b/i.test(t)) return true;
+  if (/\bthe date of the letter\b/i.test(t)) return true;
+  if (/\(See Letter\b/.test(t) || /\(§+\s*\d/.test(t) || /\(§§\s*\d/.test(t)) return true;
+  if (/\ba\.d\.\b/i.test(t) && /\bJerome\b/.test(t)) return true;
+  return false;
+}
+
+/** Headnote and "1. …" glued in one paragraph: keep the numbered start when the prefix is not a greeting. */
+function splitFusedLetterStart(para: string): { prefix: string; rest: string } | null {
+  const t = oneLine(para);
+  const m = t.match(/^(.*?)\s+(1\.\s+["“']?[A-ZÀ-Þ].*)$/);
+  if (!m) return null;
+  const prefix = m[1]!.trim();
+  if (prefix.length < 8 || isLetterSalutation(prefix)) return null;
+  return { prefix, rest: m[2]! };
+}
+
+export function stripLetterHeadnotes(paras: string[], footnotes: Footnote[] = []): { paras: string[]; footnotes: Footnote[] } {
+  const next = paras.slice();
+  const fused = next[0] ? splitFusedLetterStart(next[0]) : null;
+  if (fused) next[0] = fused.rest;
+
+  const numbered = next.some((p) => /^\d+\.\s/.test(oneLine(p)));
+  let n = 0;
+  while (n < next.length) {
+    const t = oneLine(next[n]!);
+    if (/^\d+\.\s/.test(t) || isLetterSalutation(t)) break;
+    if (isLetterHeadnote(t) || numbered) {
+      n++;
+      continue;
+    }
+    break;
+  }
+  if (!n || n === next.length) return { paras: next, footnotes };
+  return {
+    paras: next.slice(n),
+    footnotes: footnotes.filter((f) => f.para >= n).map((f) => ({ ...f, para: f.para - n }))
+  };
+}
+
 const TITLE_PAGE_LINE_RE = [
   /^\[?translated(?:\s+(?:and annotated|with introduction,?\s+and notes|into english))?\s+by\b[^.]{0,120}\]?$/i,
   /^(?:by|of|and|on the|to the|with|edited|assisted by)$/i,
@@ -2060,7 +2132,8 @@ function parseEnglishWorkFlat(spec: EnglishWorkSpec, root: string): { work: Work
     const block = raw.slice(start, stop);
     // A unit that another work already holds whole (see dropUnitLabels) is left out; its text goes with it.
     if (spec.dropUnitLabels?.includes(cleanUnitLabel(marks[i].label))) continue;
-    const { paras, footnotes } = parasAndNotesFromBlock(block);
+    const extracted = parasAndNotesFromBlock(block);
+    const { paras, footnotes } = mode === "letter" ? stripLetterHeadnotes(extracted.paras, extracted.footnotes) : extracted;
     // The next book's bare heading ("Book II.") sits after a book's last chapter: it is no part of that chapter.
     if (mode === "chapter") while (paras.length > 1 && BARE_BOOK_RE.test(paras[paras.length - 1].trim())) paras.pop();
     let heading = spec.unitTitles?.[i] ?? (spec.keepUnitLabel ? cleanUnitLabel(marks[i].label) : unitLabel(mode, marks[i].label));

@@ -4,6 +4,8 @@ import {
   extractSchaffNotes,
   parseEnglishWork,
   stripEditorialSections,
+  stripLetterHeadnotes,
+  isLetterSalutation,
   type EnglishWorkSpec
 } from "../server/englishWorks";
 import { join } from "path";
@@ -101,6 +103,86 @@ describe("extractSchaffNotes", () => {
     const { paras: cleaned, footnotes } = extractSchaffNotes(paras);
     expect(footnotes).toEqual([]);
     expect(cleaned[0]).toMatch(/Second Commandment/);
+  });
+});
+
+describe("stripLetterHeadnotes", () => {
+  it("drops an NPNF synopsis before the numbered letter and remaps notes", () => {
+    const { paras, footnotes } = stripLetterHeadnotes(
+      [
+        "Not only the first of the letters but probably the earliest extant composition of Jerome (c. 370 a.d.). Innocent, to whom it is addressed, was one of the little band of enthusiasts whom Jerome gathered round him in Aquileia.",
+        "1. You have frequently asked me, dearest Innocent, not to pass over in silence the marvellous event.",
+        "2. What, then, must I do?"
+      ],
+      [{ n: "2", text: "Virg. A. iii. 193.", para: 1 }]
+    );
+    expect(paras[0]).toMatch(/^1\. You have frequently asked me/);
+    expect(paras.join(" ")).not.toMatch(/little band of enthusiasts/);
+    expect(footnotes).toEqual([{ n: "2", text: "Virg. A. iii. 193.", para: 0 }]);
+  });
+
+  it("keeps a unit that is only the editor's précis", () => {
+    const only = ["A letter from Damasus to Jerome, in which he asks for an explanation of the word \"Hosanna\" (a.d. 383)."];
+    const { paras } = stripLetterHeadnotes(only);
+    expect(paras).toEqual(only);
+  });
+
+  it("does not drop Augustine's greeting after a date", () => {
+    const { paras } = stripLetterHeadnotes([
+      "(a.d. 386.) To Hermogenianus Augustin Sends Greeting.",
+      "1. I would not presume."
+    ]);
+    expect(paras[0]).toMatch(/Sends Greeting/);
+  });
+
+  it("drops a third-person addressee synopsis that sits before numbered section 1", () => {
+    const { paras } = stripLetterHeadnotes([
+      "Heliodorus, originally a soldier, but now a presbyter of the Church, had accompanied Jerome to the East.",
+      "The letter was written in the first bitterness of separation. The date is 373 or 374 a.d.",
+      "1. So conscious are you of the affection which exists between us that you cannot but recognize the love."
+    ]);
+    expect(paras).toHaveLength(1);
+    expect(paras[0]).toMatch(/^1\. So conscious are you/);
+    expect(paras.join(" ")).not.toMatch(/originally a soldier/);
+  });
+
+  it("splits a fused editor prefix from numbered section 1", () => {
+    const { paras } = stripLetterHeadnotes([
+      'At Marcella\'s request Jerome explains to her what is "the sin against the Holy Ghost." Written at Rome in 385 a.d. 1. The question you send is short and the answer is clear.'
+    ]);
+    expect(paras[0]).toMatch(/^1\. The question you send/);
+    expect(paras.join(" ")).not.toMatch(/At Marcella's request/);
+  });
+
+  it("keeps a Jerome salutation fused with section 1", () => {
+    const { paras } = stripLetterHeadnotes([
+      "Jerome to the brothers Pammachius and Oceanus, with all good wishes. 1. The sheets that you send me cover me at once with compliments."
+    ]);
+    expect(paras[0]).toMatch(/^Jerome to the brothers/);
+    expect(paras[0]).toMatch(/1\. The sheets/);
+  });
+
+  it("keeps Basil's addressee line fused with section 1", () => {
+    const { paras } = stripLetterHeadnotes([
+      "To Candidianus. 1. When I took your letter into my hand, I underwent an experience worth telling."
+    ]);
+    expect(paras[0]).toMatch(/^To Candidianus/);
+  });
+
+  it("keeps an unnumbered letter that opens on Jerome's own words", () => {
+    const { paras } = stripLetterHeadnotes([
+      "The comic poet Turpilius says of the exchange of letters that it alone makes the absent present."
+    ]);
+    expect(paras[0]).toMatch(/comic poet Turpilius/);
+  });
+
+  it("drops a one-line editor blurb before an unnumbered Jerome letter", () => {
+    const { paras } = stripLetterHeadnotes([
+      "A bantering letter to an indifferent correspondent. Of the same date as the preceding.",
+      "Heliodorus, who is so dear to us both, and who loves you with an affection no less deep than my own, may have given you a faithful account of my feelings towards you."
+    ]);
+    expect(paras[0]).toMatch(/^Heliodorus, who is so dear/);
+    expect(paras.join(" ")).not.toMatch(/bantering letter/);
   });
 });
 
@@ -218,6 +300,78 @@ describe("parseEnglishWork cleanup integration", () => {
     const last = (passages[15]!.versions.schaff || []).join(" ");
     expect(last).toMatch(/clouds of heaven/i);
     expect(last).toMatch(/Watch for your life/i);
+  }, 60_000);
+
+  it("Word-Check: Jerome Letter I opens on Innocent, not the editor's headnote", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    const { passages } = parseEnglishWork(spec!, ROOT);
+    const letter1 = passages.find((p) => p.chapter === 1);
+    expect(letter1).toBeTruthy();
+    const opening = (letter1!.versions.schaff || []).join(" ");
+    expect(opening).not.toMatch(/Not only the first of the letters/i);
+    expect(opening).not.toMatch(/little band of enthusiasts/i);
+    expect(opening).toMatch(/dearest Innocent/i);
+  }, 60_000);
+
+  it("Word-Check: Jerome Letter XXII opens on Jerome, not the editor's synopsis", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    const { passages } = parseEnglishWork(spec!, ROOT);
+    const letter22 = passages.find((p) => /^Letter XXII\b/.test(p.heading));
+    expect(letter22).toBeTruthy();
+    const opening = (letter22!.versions.schaff || []).join(" ");
+    expect(opening).not.toMatch(/Perhaps the most famous of all the letters/i);
+    expect(opening).not.toMatch(/Written at Rome 384 a\.d/i);
+    expect(opening).toMatch(/Hear, O daughter/i);
+  }, 60_000);
+
+  it("Word-Check: Jerome Letter II drops the date-line and keeps Jerome's words", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    const { passages } = parseEnglishWork(spec!, ROOT);
+    const letter2 = passages.find((p) => /^Letter II\b/.test(p.heading));
+    expect(letter2).toBeTruthy();
+    const opening = (letter2!.versions.schaff || []).join(" ");
+    expect(opening).not.toMatch(/Written from Antioch/i);
+    expect(opening).toMatch(/How I long to be a member of your company/i);
+  }, 60_000);
+
+  it("Word-Check: Jerome's untranslated letters stay marked as summaries", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    const { passages } = parseEnglishWork(spec!, ROOT);
+    const letter19 = passages.find((p) => /^Letter XIX\b/.test(p.heading));
+    expect(letter19!.heading).toMatch(/summary only in this edition/);
+    expect((letter19!.versions.schaff || []).join(" ")).toMatch(/Hosanna/i);
+  }, 60_000);
+
+  it("Word-Check: Jerome Letter XIV opens on Jerome, not Heliodorus's biography", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    const { passages } = parseEnglishWork(spec!, ROOT);
+    const letter14 = passages.find((p) => /^Letter XIV\b/.test(p.heading));
+    const opening = (letter14!.versions.schaff || []).join(" ");
+    expect(opening).not.toMatch(/originally a soldier/i);
+    expect(opening).toMatch(/^1\. So conscious are you/);
+  }, 60_000);
+
+  it("Word-Check: Jerome Letter IX drops the bantering-letter blurb", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    const { passages } = parseEnglishWork(spec!, ROOT);
+    const letter9 = passages.find((p) => /^Letter IX\b/.test(p.heading));
+    const opening = (letter9!.versions.schaff || []).join(" ");
+    expect(opening).not.toMatch(/bantering letter/i);
+    expect(opening).toMatch(/Heliodorus/);
+  }, 60_000);
+
+  it("Word-Check: numbered Jerome letters do not still open on Fremantle synopses", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    const { passages } = parseEnglishWork(spec!, ROOT);
+    const leftovers: string[] = [];
+    for (const p of passages) {
+      const paras = p.versions.schaff || [];
+      if (!paras.some((para) => /^\d+\.\s/.test(para))) continue;
+      const first = paras[0] || "";
+      if (/^\d+\.\s/.test(first) || isLetterSalutation(first)) continue;
+      leftovers.push(p.heading + " :: " + first.slice(0, 100));
+    }
+    expect(leftovers).toEqual([]);
   }, 60_000);
 });
 

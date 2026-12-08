@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { originalOf, translationsOf } from "../../server/query";
 import { saveLastRead } from "../lib/lastRead";
+import { recordReading } from "../lib/readingHistory";
 import type { Passage, WorkChapterMeta, WorkOutline } from "../../server/types";
 import { fetchChapter, fetchWork } from "../api/client";
 import { ChapterDock } from "../components/ChapterDock";
@@ -250,6 +251,7 @@ export function ReadPage() {
   const [currentChapter, setCurrentChapter] = useState(1);
   const jumpedRef = useRef<string | null>(null);
   const pendingJump = useRef<number | null>(null);
+  const historyWork = useRef<string | null>(null);
   textsRef.current = texts;
 
   function jumpToChapter(n: number) {
@@ -394,11 +396,28 @@ export function ReadPage() {
     el.scrollIntoView({ behavior: "auto", block: "start" });
   }, [outline, onChapterRoute, entryChapter, workId]);
 
-  // Remember the open work and chapter so the Read tab returns here.
+  // Remember the open work and chapter so the Read tab returns here, and keep a history of visits.
+  // Wait until currentChapter matches the chapter we opened, so the default "1" is not stored first.
   useEffect(() => {
     if (!outline || outline.work.id !== workId) return;
     saveLastRead(workId, currentChapter);
-  }, [outline, workId, currentChapter]);
+    const opened = entryChapter ?? outline.chapters[0]?.chapter;
+    if (historyWork.current !== workId) {
+      if (opened != null && currentChapter !== opened) return;
+      historyWork.current = workId;
+    }
+    const meta = outline.chapters.find((c) => c.chapter === currentChapter);
+    const many = outline.chapters.length > 1;
+    recordReading({
+      id: workBookmarkId(workId, many ? currentChapter : 1),
+      title: outline.work.title + (many && meta?.heading ? " — " + meta.heading : ""),
+      note: outline.author.name,
+      path:
+        many && meta?.slug
+          ? chapterPublicPath(outline.author.id, workId, meta.slug)
+          : readPath(workId) + (many ? "#ch-" + currentChapter : "")
+    });
+  }, [outline, workId, currentChapter, entryChapter]);
 
   useEffect(() => {
     if (!outline) return;

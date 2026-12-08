@@ -75,6 +75,13 @@ export const APP_PAGES: AppPage[] = [
     noindex: true
   },
   {
+    path: "/reading-history",
+    title: "Reading history — Patrista",
+    description: "Chapters of the Church Fathers you have already read in this browser, so you can go back to them.",
+    bodyHtml: '<div class="prose"><h1>Reading history</h1></div>',
+    noindex: true
+  },
+  {
     path: "/types",
     title: "Types of Christ in Scripture — Patrista",
     description:

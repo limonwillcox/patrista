@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   discoverEnglishWorkSpecs,
   extractSchaffNotes,
+  parasAndNotesFromBlock,
   parseEnglishWork,
   stripEditorialSections,
   type EnglishWorkSpec
@@ -101,6 +102,98 @@ describe("extractSchaffNotes", () => {
     const { paras: cleaned, footnotes } = extractSchaffNotes(paras);
     expect(footnotes).toEqual([]);
     expect(cleaned[0]).toMatch(/Second Commandment/);
+  });
+});
+
+/**
+ * Schaff prints a verse quotation on its own indented line, with blank lines around it.
+ * Splitting on those blanks left the line as its own tiny "section" (issue 320: Jerome, Letters, I.10).
+ */
+describe("verse lines that blank lines split off a numbered section", () => {
+  it("joins Letter I section 10's Virgil line with the prose around it", () => {
+    const block = [
+      "   10. Now at length the populace rise in arms to defend the woman. The",
+      "   officer bursts from among his men, and",
+      "",
+      "   Staining his hoary hair with soiling dust, [10]",
+      "",
+      '   exclaims: "What! citizens, do you mean to seek my life?"',
+      "",
+      "   [10] Virg. Aen. xii. 611.",
+      "",
+      "   11. Accordingly a new sword is fetched."
+    ].join("\n");
+    const { paras, footnotes } = parasAndNotesFromBlock(block);
+    expect(paras.filter((p) => /Staining his hoary hair/.test(p))).toHaveLength(1);
+    expect(paras.some((p) => /^Staining his hoary hair/.test(p))).toBe(false);
+    const ten = paras.find((p) => p.startsWith("10."));
+    expect(ten).toContain("Staining his hoary hair with soiling dust,");
+    expect(ten).toContain("exclaims:");
+    expect(paras.find((p) => p.startsWith("11."))).toBe("11. Accordingly a new sword is fetched.");
+    expect(footnotes).toEqual([{ n: "10", text: "Virg. Aen. xii. 611.", para: paras.indexOf(ten!) }]);
+  });
+
+  it("joins Letter I section 15's couplet with the unfinished sentence before it", () => {
+    const block = [
+      "   or of sparing them in their discomfiture? But",
+      "",
+      "   Such topics I must leave to other bards,",
+      "",
+      "   Shut out by envious straits of time and space. [18]",
+      "",
+      "   I am satisfied now to record the conclusion of my tale.",
+      "",
+      "   [18] Virg. G. iv. 147."
+    ].join("\n");
+    const { paras } = parasAndNotesFromBlock(block);
+    expect(paras.some((p) => /^Such topics I must leave/.test(p))).toBe(false);
+    expect(paras[0]).toContain("But Such topics I must leave to other bards,");
+    expect(paras[0]).toContain("Shut out by envious straits of time and space.");
+    expect(paras[1]).toBe("I am satisfied now to record the conclusion of my tale.");
+  });
+
+  it("does not glue a finished numbered section to the next", () => {
+    const block = [
+      "   10. The populace rise in arms to defend the woman.",
+      "",
+      "   11. Accordingly a new sword is fetched."
+    ].join("\n");
+    const { paras } = parasAndNotesFromBlock(block);
+    expect(paras).toEqual([
+      "10. The populace rise in arms to defend the woman.",
+      "11. Accordingly a new sword is fetched."
+    ]);
+  });
+
+  it("joins a short verse after an unfinished sentence that has no comma or and", () => {
+    const block = [
+      "   But in the words of the pagan poet, for her",
+      "",
+      "   There is no safety that I do not fear. [110]",
+      "",
+      "   You know yourselves how slippery is the path of youth.",
+      "",
+      "   [110] Virgil."
+    ].join("\n");
+    const { paras } = parasAndNotesFromBlock(block);
+    expect(paras.some((p) => /^There is no safety/.test(p))).toBe(false);
+    expect(paras[0]).toContain("for her There is no safety that I do not fear.");
+    expect(paras[1]).toMatch(/^You know yourselves/);
+  });
+
+  it("does not glue wrapped title lines that dropParas will remove", () => {
+    const block = [
+      "   OR,",
+      "",
+      "   PROLOGUE TO THE CATECHETICAL LECTURES OF OUR HOLY FATHER,",
+      "",
+      "   CYRIL, ARCHBISHOP OF JERUSALEM.",
+      "",
+      "   1. Already there is an odour of blessedness upon you."
+    ].join("\n");
+    const { paras } = parasAndNotesFromBlock(block);
+    expect(paras[0]).toBe("OR,");
+    expect(paras.at(-1)).toBe("1. Already there is an odour of blessedness upon you.");
   });
 });
 
@@ -310,5 +403,20 @@ describe("Nov 2026 library audit", () => {
     const basil = parse("basil-letters").passages;
     expect(basil.find((p) => p.heading.startsWith("Letter CCXCVII"))!.heading).toMatch(/summary only in this edition/);
     expect(basil[0]!.heading).toBe("Letter I");
+  }, 60_000);
+});
+
+describe("Jerome Letters numbered sections (issue 320)", () => {
+  it("does not display Letter I's Virgil line as its own paragraph", () => {
+    const spec = discoverEnglishWorkSpecs(ROOT).find((s) => s.id === "jerome-letters");
+    expect(spec).toBeTruthy();
+    const letter = parseEnglishWork(spec!, ROOT).passages.find((p) => p.heading === "Letter I");
+    expect(letter).toBeTruthy();
+    const paras = letter!.versions.schaff;
+    const staining = paras.filter((p) => /Staining his hoary hair with soiling dust/.test(p));
+    expect(staining).toHaveLength(1);
+    expect(staining[0]!.startsWith("10.")).toBe(true);
+    expect(staining[0]!).toContain("exclaims:");
+    expect(paras.some((p) => /^Such topics I must leave to other bards/.test(p))).toBe(false);
   }, 60_000);
 });

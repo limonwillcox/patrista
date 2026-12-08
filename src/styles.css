@@ -636,6 +636,16 @@ body.browse-library .site-footer { display: none; }
   text-overflow: ellipsis;
   min-width: 0;
 }
+.read-chapter-bookmark {
+  flex: none;
+  width: 36px;
+  height: auto;
+  margin: 0;
+  border-radius: 0;
+  color: inherit;
+}
+.read-chapter-bookmark:hover { background: rgba(243, 226, 168, 0.12); color: inherit; }
+.read-chapter-bookmark.is-on { color: inherit; }
 .read-chapter-list {
   pointer-events: auto;
   padding: 4px 0;
@@ -1498,6 +1508,13 @@ button.read-download-item { appearance: none; }
   color: var(--muted); font-weight: 700; margin: 0 0 4px;
 }
 .book-chapter .heading { margin-top: 0; }
+.read-chapter-head {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+}
+.read-chapter-head .heading { margin-bottom: 8px; }
+.read-chapter-head .read-bookmark { flex: none; }
 .version-name { color: var(--muted); font-size: 14px; }
 .passage {
   font-family: var(--serif); font-size: var(--read-size); line-height: 1.7;
@@ -4485,6 +4502,7 @@ html:not([data-theme="night"]) .read-chapter-list a.is-current {
 }
 html:not([data-theme="night"]) .read-chapter-prev:hover:not(:disabled),
 html:not([data-theme="night"]) .read-chapter-next:hover:not(:disabled),
+html:not([data-theme="night"]) .read-chapter-bookmark:hover,
 html:not([data-theme="night"]) .read-dict-bar:hover,
 html:not([data-theme="night"]) .read-note-tools button:hover {
   background: var(--linen-hover);

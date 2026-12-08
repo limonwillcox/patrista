@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import type { WorkChapterMeta } from "../../server/types";
+import { BookmarkButton } from "./BookmarkButton";
+import type { Bookmark } from "../lib/bookmarks";
 import { announceReadDock, chapterDockLabel, subscribeReadDock } from "../lib/readDocks";
 
 export function ChapterDock({
   chapters,
   currentChapter,
   onJump,
-  onJumpSub
+  onJumpSub,
+  mark
 }: {
   chapters: WorkChapterMeta[];
   currentChapter: number;
   onJump: (n: number) => void;
   onJumpSub?: (book: number, n: number) => void;
+  mark: Omit<Bookmark, "at">;
 }) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState<Set<number>>(() => new Set([currentChapter]));
@@ -104,6 +108,7 @@ export function ChapterDock({
           >
             {chapterDockLabel(current.heading, current.chapter)}
           </button>
+          <BookmarkButton className="read-chapter-bookmark" mark={mark} />
           <button
             type="button"
             className="read-chapter-next"

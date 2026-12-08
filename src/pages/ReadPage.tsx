@@ -18,7 +18,7 @@ import { chapterAtReadingLine } from "../lib/readDocks";
 import { OriginalParas, TranslationParas, type ParaMenuTarget } from "../components/reader/Paragraphs";
 import { copyText } from "../lib/clipboard";
 import { BookmarkButton } from "../components/BookmarkButton";
-import { workBookmarkId } from "../lib/bookmarks";
+import { workPlaceBookmark } from "../lib/bookmarks";
 import { bibliography, bibliographyHtml, editionFor, hashChapter, hashParagraph, paraAnchor, quoteWithCitation, quoteWithCitationHtml, shareText, translatorFor } from "../lib/readAnchors";
 import { saintName } from "../lib/saintName";
 import { attributionText, citationAuthor, hasAttribution } from "../../server/workMeta";
@@ -782,20 +782,12 @@ export function ReadPage() {
     await shareQuote(quote, parts);
   }
 
-  /** The chapter in view as a place to come back to. */
+  /** The letter or book in view as a place to come back to. */
   function bookmarkOf(chapter: number) {
-    const meta = outline?.chapters.find((c) => c.chapter === chapter);
-    const many = (outline?.chapters.length ?? 0) > 1;
-    const workId = outline?.work.id ?? "";
-    return {
-      id: workBookmarkId(workId, many ? chapter : 1),
-      title: (outline?.work.title ?? "") + (many && meta?.heading ? " — " + meta.heading : ""),
-      note: outline?.author.name ?? "",
-      path:
-        outline && many && meta?.slug
-          ? chapterPublicPath(outline.author.id, workId, meta.slug)
-          : readPath(workId) + (many ? "#ch-" + chapter : "")
-    };
+    if (!outline) {
+      return { id: "", title: "", note: "", path: "/" };
+    }
+    return workPlaceBookmark(outline, chapter);
   }
 
   async function copyViewCitation() {
@@ -839,6 +831,7 @@ export function ReadPage() {
               currentChapter={currentChapter}
               onJump={jumpToChapter}
               onJumpSub={jumpToSub}
+              mark={bookmarkOf(currentChapter)}
             />
           </DockNotch>
         ) : null}
@@ -897,7 +890,10 @@ export function ReadPage() {
             data-ch={p.chapter}
             key={p.chapter}
           >
-            <h2 className="heading">{p.heading}</h2>
+            <div className="read-chapter-head">
+              <h2 className="heading">{p.heading}</h2>
+              <BookmarkButton className="read-bookmark" mark={bookmarkOf(p.chapter)} />
+            </div>
             <ChapterMount workId={outline.work.id}>
               {passage ? (
                 <ChapterBody passage={passage} preferred={preferred} versions={versions} view={hasOriginal ? langView : "translation"} onMenu={setParaMenu} />

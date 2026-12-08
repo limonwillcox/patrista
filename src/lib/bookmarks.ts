@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { BOOKMARKS_KEY } from "../../server/syncKeys";
 import { noteChange, onRemoteChange } from "./accountSync";
+import { chapterPublicPath } from "./fatherPaths";
+import { readPath } from "./workSlugs";
 
 /**
  * A reader's bookmarks: a chapter of the Bible or a chapter of a Father's work, kept to come back to.
@@ -26,6 +28,32 @@ const listeners = new Set<() => void>();
 
 export const bibleBookmarkId = (book: string, chapter: number) => "bible:" + book + ":" + chapter;
 export const workBookmarkId = (work: string, chapter: number) => "work:" + work + ":" + chapter;
+
+/** Enough of a work outline to name a letter or book and open it later. */
+export type WorkBookmarkPlace = {
+  work: { id: string; title: string };
+  author: { id: string; name: string };
+  chapters: { chapter: number; heading: string; slug: string }[];
+};
+
+/**
+ * The letter or book in view as a place to come back to: its own id, a title that names it, and
+ * the public URL that opens that same unit. A one-chapter work is the whole work.
+ */
+export function workPlaceBookmark(source: WorkBookmarkPlace, chapter: number): Omit<Bookmark, "at"> {
+  const meta = source.chapters.find((c) => c.chapter === chapter);
+  const many = source.chapters.length > 1;
+  const workId = source.work.id;
+  return {
+    id: workBookmarkId(workId, many ? chapter : 1),
+    title: source.work.title + (many && meta?.heading ? " — " + meta.heading : ""),
+    note: source.author.name,
+    path:
+      many && meta?.slug
+        ? chapterPublicPath(source.author.id, workId, meta.slug)
+        : readPath(workId) + (many ? "#ch-" + chapter : "")
+  };
+}
 
 /** Stored text to a clean list: anything unreadable or misshapen is left out. */
 export function parseBookmarks(raw: string | null): Bookmark[] {

@@ -6,7 +6,6 @@ import type { Passage, WorkChapterMeta, WorkOutline } from "../../server/types";
 import { fetchChapter, fetchWork } from "../api/client";
 import { ChapterDock } from "../components/ChapterDock";
 import { DictionaryDock } from "../components/DictionaryDock";
-import { HardcoverDock } from "../components/HardcoverDock";
 import { WorkOverview } from "../components/WorkOverview";
 import { ManuscriptButton } from "../components/manuscript/ManuscriptButton";
 import { useManuscripts } from "../lib/useManuscripts";
@@ -854,7 +853,6 @@ export function ReadPage() {
               </>
             ) : null}
           </div>
-          <HardcoverDock workId={outline.work.id} />
         </div>
         {hasOriginal ? (
           <div className="read-lang" role="group" aria-label="Language">

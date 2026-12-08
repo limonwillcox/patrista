@@ -17,7 +17,6 @@ import type { LeafState } from "../manuscript/ManuscriptLeaf";
 import { useManuscripts } from "../../lib/useManuscripts";
 import { setStoredBookStage, storedBookStage, type BookStage } from "../../lib/prefs";
 import { loadBookText } from "../../lib/bookText";
-import { PRINT_EDITIONS } from "../../lib/printEditions";
 import { webglAvailable } from "../../three/support";
 import { HUE_LEATHER, authorHue } from "./BookSpine";
 
@@ -452,11 +451,6 @@ export function BookViewer({
             {msPage && leafState !== "error" ? null : (
               <ManuscriptButton className="bv-link" workId={work.id} title={work.title} prefetchOn={msPage ? "hover" : "mount"} />
             )}
-            {PRINT_EDITIONS[work.id] ? (
-              <a className="bv-link" href={PRINT_EDITIONS[work.id].url} target="_blank" rel="sponsored nofollow noopener">
-                Get the hardcover ↗
-              </a>
-            ) : null}
           </div>
           {outline && outline.chapters.length > 1 ? (
             <details className="bv-toc">

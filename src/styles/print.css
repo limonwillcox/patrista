@@ -169,7 +169,6 @@ html[data-theme="night"] .pv-sheet { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   body.print-route .site-header,
   body.print-route .promo-bar,
   body.print-route .read-docks,
-  body.print-route .read-hardcover-dock,
   body.print-route .toast,
   body.print-route .pv-panel { display: none !important; }
   body.print-route, body.print-route #root, body.print-route #root > div { background: #fff !important; }

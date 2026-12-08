@@ -1333,10 +1333,10 @@ function joinBrokenParas(paras: string[], footnotes: Footnote[]): { paras: strin
 }
 
 /** Strip editorial apparatus, paragraphize, extract matched footnotes, then join cut sentences. */
-export function parasAndNotesFromBlock(block: string): { paras: string[]; footnotes: Footnote[] } {
+export function parasAndNotesFromBlock(block: string, joinBroken = true): { paras: string[]; footnotes: Footnote[] } {
   const stripped = stripEditorialSections(block);
   const extracted = extractSchaffNotes(dropLeadingTitleRemnant(parasFromBlock(stripped)));
-  return joinBrokenParas(extracted.paras, extracted.footnotes);
+  return joinBroken ? joinBrokenParas(extracted.paras, extracted.footnotes) : extracted;
 }
 
 /**
@@ -1982,7 +1982,7 @@ export function stripLetterHeadnotes(paras: string[], footnotes: Footnote[] = []
   const fused = next[0] ? splitFusedLetterStart(next[0]) : null;
   if (fused) next[0] = fused.rest;
 
-  const numbered = next.some((p) => /^\d+\.\s/.test(oneLine(p)));
+  const numbered = next.some((p) => /^1\.\s/.test(oneLine(p)));
   let n = 0;
   while (n < next.length) {
     const t = oneLine(next[n]!);
@@ -2123,7 +2123,8 @@ function parseEnglishWorkFlat(spec: EnglishWorkSpec, root: string): { work: Work
   }
 
   if (mode === "blob") {
-    const { paras, footnotes } = parasAndNotesFromBlock(raw);
+    // Keep paragraph counts intact for unsplit blobs so 40-paragraph Part URLs and anchors stay stable.
+    const { paras, footnotes } = parasAndNotesFromBlock(raw, false);
     // Split giant blobs into navigable chunks (~40 paras) so the reader/API stay usable.
     // Footnotes are remapped to the chunk-local para index; notes whose para falls outside a chunk are dropped.
     if (paras.length > 80) {

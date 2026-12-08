@@ -1277,11 +1277,66 @@ function dropLeadingTitleRemnant(paras: string[]): string[] {
   return paras;
 }
 
-/** Strip editorial apparatus, paragraphize, then extract matched footnotes. */
+/** A paragraph that has finished a sentence: it should not swallow the next one. */
+const SENTENCE_END_RE = /[.?!…]["'”’)]*$/;
+/**
+ * The line is still mid-sentence: a comma, colon, dash, or a dangling function word
+ * ("and", "But", "says:"). Title lines and finished paragraphs are left alone.
+ */
+const CONTINUATION_END_RE =
+  /(?:[,;:]|--+|[—–-])$|(?:\b(?:and|or|but|nor|yet|the|of|to|in|with|from|by|as|than|for|a|an))$/i;
+/** Next paragraph starts a new numbered section ("10. …" / "IV. …"). */
+const NUMBERED_UNIT_RE = /^(?:\d+|[IVXLCDM]+)\.\s/;
+
+function isOpenContinuation(prev: string): boolean {
+  const t = prev.trim();
+  if (!t || SENTENCE_END_RE.test(t)) return false;
+  return CONTINUATION_END_RE.test(t);
+}
+
+/** Mid-sentence prose, not a wrapped title ("OR," / "PROCATECHESIS,"). */
+function shouldJoinBroken(prev: string, next: string): boolean {
+  const t = prev.trim();
+  const n = next.trim();
+  if (!t || NUMBERED_UNIT_RE.test(n) || isTitleLine(t) || isTitleLine(n)) return false;
+  if (isOpenContinuation(t)) {
+    if (t.length < 40 && !/\b(?:and|or|but|nor|yet)$/i.test(t)) return false;
+    return true;
+  }
+  // "…for her" then a short verse line: still the same sentence, but no comma or "and".
+  return !SENTENCE_END_RE.test(t) && t.length >= 40 && n.split(/\s+/).length <= 16;
+}
+
+/**
+ * Schaff sets a verse quotation on its own indented line, with blank lines around it.
+ * Splitting on those blanks left a few words as their own paragraph (issue 320). Join a
+ * paragraph that is still mid-sentence with the next, unless the next is a new numbered
+ * section; keep footnote indexes in step.
+ */
+function joinBrokenParas(paras: string[], footnotes: Footnote[]): { paras: string[]; footnotes: Footnote[] } {
+  if (paras.length < 2) return { paras, footnotes };
+  const out: string[] = [];
+  const map: number[] = [];
+  for (let i = 0; i < paras.length; i++) {
+    const p = paras[i];
+    const prev = out.length ? out[out.length - 1] : "";
+    if (out.length && shouldJoinBroken(prev, p)) {
+      out[out.length - 1] = prev + " " + p;
+      map[i] = out.length - 1;
+    } else {
+      map[i] = out.length;
+      out.push(p);
+    }
+  }
+  if (out.length === paras.length) return { paras, footnotes };
+  return { paras: out, footnotes: footnotes.map((f) => ({ ...f, para: map[f.para] ?? f.para })) };
+}
+
+/** Strip editorial apparatus, paragraphize, extract matched footnotes, then join cut sentences. */
 export function parasAndNotesFromBlock(block: string): { paras: string[]; footnotes: Footnote[] } {
   const stripped = stripEditorialSections(block);
-  const { paras, footnotes } = extractSchaffNotes(dropLeadingTitleRemnant(parasFromBlock(stripped)));
-  return { paras, footnotes };
+  const extracted = extractSchaffNotes(dropLeadingTitleRemnant(parasFromBlock(stripped)));
+  return joinBrokenParas(extracted.paras, extracted.footnotes);
 }
 
 /**

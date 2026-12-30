@@ -1,4 +1,3 @@
-import { AMAZON_DISCLOSURE } from "../lib/printEditions";
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { useApp } from "../context/AppContext";
@@ -32,7 +31,7 @@ export function AboutPage() {
           </p>
         </section>
         <p className="fineprint">
-          {AMAZON_DISCLOSURE} <Link to="/privacy">Privacy</Link>
+          <Link to="/privacy">Privacy</Link>
         </p>
       </article>
     </div>

@@ -43,7 +43,7 @@ describe("every father bio page links only to real works", () => {
       const body = renderFatherProfileBody(author, works, {});
       expect(body, author.id).not.toContain("/read?work=");
       for (const [, href] of body.matchAll(/href="([^"]+)"/g)) {
-        if (href === "/fathers/" || href.startsWith("http")) continue;
+        if (href === "/fathers/" || href.startsWith("http") || href.startsWith("/gallery")) continue;
         expect(href, author.id).not.toMatch(/\.html$/);
         const m = href.match(/^\/fathers\/[^/]+\/([^/?#]+)$/);
         const id = m ? decodeURIComponent(m[1]) : null;

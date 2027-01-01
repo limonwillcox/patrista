@@ -1,0 +1,541 @@
+/* Church-history art gallery. Grid and hover take their cue from the National
+   Gallery of Art's collection page; the controls match the Types map boxes. */
+
+.gallery-page {
+  --gy-gap: 8px;
+  --gy-row: 220px;
+  max-width: none;
+  margin: 0;
+  padding: 0 0 72px;
+  color: var(--text);
+}
+
+.gy-hero {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 36px 24px 18px;
+}
+
+.gy-kicker {
+  margin: 0 0 8px;
+  font: 700 11px/1.2 var(--sans);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gy-hero h1 {
+  margin: 0 0 10px;
+  font: 600 42px/1.15 var(--serif);
+  letter-spacing: -0.02em;
+}
+
+.gy-lede {
+  margin: 0 0 22px;
+  max-width: 46rem;
+  font: 18px/1.5 var(--serif);
+  color: var(--muted);
+}
+
+/* Search + filter: the same pill boxes as the Types map finder. */
+.gy-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.gy-finder {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 0;
+  max-width: 420px;
+}
+
+.gy-finder input,
+.gy-filter {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: 14px var(--sans);
+  box-shadow: 0 2px 8px rgba(40, 30, 20, 0.06);
+}
+
+.gy-finder input {
+  width: 100%;
+}
+
+.gy-finder input:focus,
+.gy-filter:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--ring);
+}
+
+.gy-filter {
+  flex: none;
+  max-width: 220px;
+  padding-right: 28px;
+  font-weight: 600;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.gy-finder-list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--pop-shadow);
+}
+
+.gy-finder-list button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: 14px var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.gy-finder-list button:hover,
+.gy-finder-list button.is-first {
+  background: var(--panel);
+}
+
+.gy-finder-list span {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gy-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 4px 24px 10px;
+}
+
+.gy-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text);
+  font: 600 12.5px var(--sans);
+}
+
+.gy-chip button {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 99px;
+  background: transparent;
+  color: var(--muted);
+  font: 16px/1 var(--sans);
+  cursor: pointer;
+}
+
+.gy-chip button:hover {
+  background: var(--bg);
+  color: var(--text);
+}
+
+.gy-count {
+  max-width: 1180px;
+  margin: 0 auto 12px;
+  padding: 0 24px;
+  font: 13px var(--sans);
+  color: var(--muted);
+}
+
+.gy-grid-wrap {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.gy-row {
+  display: flex;
+  gap: var(--gy-gap);
+  margin: 0 0 var(--gy-gap);
+  justify-content: center;
+}
+
+.gy-tile {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  background: #1a120c;
+  overflow: hidden;
+  cursor: pointer;
+  color: inherit;
+}
+
+.gy-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1);
+  transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  background: #d9d0c2;
+}
+
+.gy-tile:hover img,
+.gy-tile:focus-visible img {
+  transform: scale(1.045);
+}
+
+.gy-caption {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 28px 12px 12px;
+  background: linear-gradient(180deg, transparent, rgba(18, 10, 6, 0.78));
+  color: #f7f1e6;
+  text-align: left;
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.gy-tile:hover .gy-caption,
+.gy-tile:focus-visible .gy-caption {
+  opacity: 1;
+  transform: none;
+}
+
+.gy-caption strong {
+  display: block;
+  overflow: hidden;
+  font: 600 14px/1.25 var(--serif);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gy-caption span {
+  display: block;
+  overflow: hidden;
+  margin-top: 2px;
+  font: 12px/1.35 var(--sans);
+  color: rgba(247, 241, 230, 0.82);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gy-tile:focus-visible {
+  outline: none;
+  box-shadow: var(--ring);
+}
+
+.gy-enter {
+  animation: gy-enter 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes gy-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.gy-more,
+.gy-empty,
+.gy-state {
+  display: block;
+  margin: 28px auto 0;
+  text-align: center;
+  font: 15px var(--sans);
+  color: var(--muted);
+}
+
+.gy-more {
+  height: 40px;
+  padding: 0 18px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gy-more:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.gy-credit {
+  max-width: 1180px;
+  margin: 36px auto 0;
+  padding: 0 24px;
+  font: 13px var(--sans);
+  color: var(--muted);
+}
+
+.gy-credit a {
+  color: inherit;
+}
+
+/* Detail: a calm museum lightbox. */
+.gy-detail {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.gy-detail-back {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(12, 7, 4, 0.78);
+  cursor: pointer;
+}
+
+.gy-detail-card {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(260px, 0.8fr);
+  width: min(1180px, calc(100% - 32px));
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  background: var(--bg);
+  box-shadow: var(--pop-shadow);
+}
+
+.gy-detail-figure {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: 16px;
+  background: #1a120c;
+}
+
+.gy-detail-figure img {
+  max-width: 100%;
+  max-height: calc(100dvh - 64px);
+  object-fit: contain;
+}
+
+.gy-detail-copy {
+  overflow: auto;
+  padding: 28px 24px 24px;
+}
+
+.gy-detail-copy h2 {
+  margin: 0 0 8px;
+  font: 600 26px/1.2 var(--serif);
+}
+
+.gy-detail-meta {
+  margin: 0 0 16px;
+  font: 15px/1.45 var(--sans);
+  color: var(--muted);
+}
+
+.gy-detail-copy dl {
+  margin: 0 0 18px;
+}
+
+.gy-detail-copy div {
+  margin: 0 0 10px;
+}
+
+.gy-detail-copy dt {
+  font: 700 11px/1.2 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.gy-detail-copy dd {
+  margin: 4px 0 0;
+  font: 15px/1.4 var(--sans);
+}
+
+.gy-detail-copy a {
+  color: var(--link);
+}
+
+.gy-detail-nav {
+  display: flex;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.gy-detail-nav button,
+.gy-close {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  font: 600 13px var(--sans);
+  cursor: pointer;
+}
+
+.gy-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+  width: 34px;
+  padding: 0;
+}
+
+.gy-detail-nav button:hover,
+.gy-close:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Father page strip. */
+.fathers-art {
+  max-width: 980px;
+  margin: 0 auto 8px;
+  padding: 8px 24px 28px;
+}
+
+.fathers-art h2 {
+  margin: 0 0 12px;
+  font: 600 22px var(--serif);
+}
+
+.fathers-art-list {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.fathers-art-list a {
+  display: block;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #1a120c;
+  aspect-ratio: 4 / 5;
+}
+
+.fathers-art-list img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.45s ease;
+}
+
+.fathers-art-list a:hover img {
+  transform: scale(1.04);
+}
+
+.fathers-art-more {
+  font: 600 14px var(--sans);
+}
+
+@media (max-width: 900px) {
+  .gy-detail-card {
+    grid-template-columns: 1fr;
+    max-height: calc(100dvh - 16px);
+  }
+  .gy-detail-figure img {
+    max-height: 48dvh;
+  }
+  .fathers-art-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .gy-hero {
+    padding: 22px 16px 12px;
+  }
+  .gy-hero h1 {
+    font-size: 32px;
+  }
+  .gy-lede {
+    font-size: 16px;
+  }
+  .gy-grid-wrap,
+  .gy-chip-row,
+  .gy-count,
+  .gy-credit {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .gy-finder {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .gy-filter {
+    max-width: none;
+    width: 100%;
+  }
+  .gallery-page {
+    --gy-row: 160px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gy-enter {
+    animation: none;
+  }
+  .gy-tile img,
+  .gy-caption,
+  .fathers-art-list img {
+    transition: none;
+  }
+  .gy-tile:hover img,
+  .gy-tile:focus-visible img {
+    transform: none;
+  }
+}
+
+html[data-theme="night"] .gy-tile {
+  background: #0e0e0e;
+}
+html[data-theme="night"] .gy-detail-figure {
+  background: #101010;
+}
+html[data-theme="night"] .gy-detail-back {
+  background: rgba(0, 0, 0, 0.82);
+}

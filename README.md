@@ -1,6 +1,6 @@
 # Patrista
 
-A searchable library of the public-domain Church Fathers at **https://patrista.com**: the Fathers by century, their works one chapter to a page, full-text search, the Bible with the Fathers' citations, a church history timeline, and the Types atlas.
+A searchable library of the public-domain Church Fathers at **https://patrista.com**: the Fathers by century, their works one chapter to a page, full-text search, the Bible with the Fathers' citations, a church history timeline, the Types atlas, and an art gallery from Wikimedia Commons.
 
 English texts come from the Schaff editions (Ante-Nicene Fathers; Nicene and Post-Nicene Fathers, Series I and II) held under `Fathers/English/`. Augustine's *Confessions* also has E. B. Pusey's English and the Latin *Confessiones*.
 
@@ -52,6 +52,7 @@ Then open http://127.0.0.1:5173/
 | `pnpm start` | Same as `pnpm preview` |
 | `pnpm test` | Vitest against the shipped parse / search / read functions |
 | `pnpm parse-confessions` | Re-parse `Fathers/` Confessions sources |
+| `pnpm gallery:fetch` | Refresh `public/gallery/` from Wikimedia Commons (see `data/gallery/README.md`) |
 
 The React app talks to `/api/catalog`, `/api/works/:id`, `/api/works/:id/chapters/:n`, and `/api/search?q=`. Those handlers live in `server/` so they can later be wrapped by a Cloudflare Worker; this repo does not require a Cloudflare account to run.
 
@@ -59,6 +60,7 @@ The React app talks to `/api/catalog`, `/api/works/:id`, `/api/works/:id/chapter
 
 | Action | What it does |
 | --- | --- |
+| **Gallery** (`/gallery`) | Church-history art from Wikimedia Commons: search a Father, filter by tradition or century |
 | **Fathers** (`/fathers/`) | Every Father by century. Jump bar, a filter box, and work counts on each card |
 | A Father's page | Life, then a bookcase of their works grouped by kind (Start here, Treatises, Letters…). **Shelf** / **List** toggle |
 | A book on the shelf | Opens the book viewer: first page, contents, length and reading time, the era it belongs to, Start / Continue reading. ← → step along the shelf |

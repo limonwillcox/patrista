@@ -11,6 +11,7 @@
     "build": "node --max-old-space-size=8192 node_modules/typescript/bin/tsc --noEmit && node --max-old-space-size=8192 node_modules/vite/bin/vite.js build",
     "fathers:images": "node scripts/build-father-images.mjs",
     "fathers:credits": "node scripts/fetch-father-credits.mjs",
+    "gallery:fetch": "node scripts/gallery/fetch-commons.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "start": "vite preview --host 127.0.0.1 --port 4173",
     "test": "node --max-old-space-size=8192 node_modules/vitest/vitest.mjs run",

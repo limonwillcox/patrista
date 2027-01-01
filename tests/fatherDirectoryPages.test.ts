@@ -171,6 +171,8 @@ describe("father directory HTML", () => {
     expect(body).toContain('height="336"');
     expect(body).toContain("Philippe de Champaigne");
     expect(body).toContain("CC BY-SA 4.0");
+    expect(body).toContain('href="/gallery?father=augustine"');
+    expect(body).toContain("in the art gallery");
 
     const description = fatherProfileDescription(
       "Augustine of Hippo (354–430) was bishop of Hippo in North Africa. He came to baptism in Milan under Ambrose, after years as a teacher of rhetoric and a hearer of the Manichees."

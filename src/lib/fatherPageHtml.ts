@@ -174,7 +174,7 @@ export function renderFathersIndexBody(authors: Author[], images: FatherImageMap
     '<div class="fathers-page">',
     '<h1 class="fathers-sr">Fathers</h1>',
     blocks.join("\n"),
-    '<p class="fathers-credit">Portraits from <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>.</p>',
+    '<p class="fathers-credit">Portraits from <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>. <a href="/gallery">Art gallery</a>.</p>',
     "</div>"
   ].join("\n");
 }
@@ -242,6 +242,11 @@ export function renderFatherProfileBody(
     writings
       ? '<h2 class="fathers-writings-title">Writings</h2>' + writings
       : "",
+    '<p class="fathers-art-more"><a href="/gallery?father=' +
+      encodeURIComponent(author.id) +
+      '">See ' +
+      escapeHtml(entry.name) +
+      " in the art gallery</a></p>",
     "</div></article>",
     credit,
     "</div>"

@@ -26,6 +26,7 @@ const journal = page(() => import("./pages/JournalPage").then((m) => m.JournalPa
 const history = page(() => import("./pages/ChurchHistoryPage").then((m) => m.ChurchHistoryPage));
 const study = page(() => import("./pages/StudyPage").then((m) => m.StudyPage));
 const types = page(() => import("./pages/TypesPage").then((m) => m.TypesPage));
+const gallery = page(() => import("./pages/GalleryPage").then((m) => m.GalleryPage));
 const embedTypes = page(() => import("./pages/EmbedTypesPage").then((m) => m.EmbedTypesPage));
 const tabernacle = page(() => import("./pages/TabernaclePage").then((m) => m.TabernaclePage));
 const about = page(() => import("./pages/AboutPage").then((m) => m.AboutPage));
@@ -44,6 +45,7 @@ const BY_NAME: Record<string, Loader> = {
   journal: journal.load,
   study: study.load,
   types: types.load,
+  gallery: gallery.load,
   tabernacle: tabernacle.load,
   about: about.load,
   privacy: privacy.load,
@@ -111,6 +113,7 @@ export function App() {
             <Route path="/study" element={<study.Page />} />
             <Route path="/types" element={<types.Page />} />
             <Route path="/types/:slug" element={<SharedTypeRedirect />} />
+            <Route path="/gallery" element={<gallery.Page />} />
             <Route path="/tabernacle" element={<tabernacle.Page />} />
             <Route path="/about" element={<about.Page />} />
             <Route path="/privacy" element={<privacy.Page />} />

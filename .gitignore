@@ -5,6 +5,7 @@ public/assets/father-img/
 package-lock.json
 scripts/shots/
 scripts/latin-library/cache/
+data/gallery/cache/
 data/links/cache/
 data/clavis/*.sqlite
 data/clavis/*.sqlite-*

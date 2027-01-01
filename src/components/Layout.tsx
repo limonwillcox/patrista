@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { parseQuery } from "../../server/query";
 import { exactAuthorId } from "../lib/catalogPreview";
 import { FATHERS_INDEX_PATH } from "../lib/fatherPageMeta";
-import { siteTab, type SiteTab } from "../lib/homeNav";
+import { headerReadsUrlQuery, siteTab, type SiteTab } from "../lib/homeNav";
 import { useReadTabHref } from "../lib/useReadTabHref";
 import { bibleHref } from "../lib/lastRead";
 import { useApp } from "../context/AppContext";
@@ -21,9 +21,8 @@ function Brand() {
 }
 
 /**
- * The site's three places. Fathers: the library by century, with what happened in each century.
- * Study: the Fathers' writings, reopened at the last one read. Bible: Scripture with the Fathers'
- * commentary beside it, reopened at the last chapter read.
+ * The site's primary tabs. Fathers: the library by century. Study: the writings. Bible: Scripture
+ * with the Fathers' commentary. Types: the atlas. Gallery: church-history art.
  */
 function SiteTabs({ tab }: { tab: SiteTab | null }) {
   const studyHref = useReadTabHref();
@@ -38,6 +37,7 @@ function SiteTabs({ tab }: { tab: SiteTab | null }) {
       {item("study", studyHref, "Study")}
       {item("bible", bibleHref(), "Bible")}
       {item("types", "/types", "Types")}
+      {item("gallery", "/gallery", "Gallery")}
     </nav>
   );
 }
@@ -212,14 +212,16 @@ function SiteSearch({
 }) {
   const { catalog, booklistOpen, setBooklistOpen } = useApp();
   const [params] = useSearchParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!headerReadsUrlQuery(location.pathname)) return;
     const urlQ = params.get("q");
     if (urlQ != null) setSearchQ(urlQ);
-  }, [params, setSearchQ]);
+  }, [params, setSearchQ, location.pathname]);
 
   // A click anywhere outside the search closes its dropdown.
   useEffect(() => {

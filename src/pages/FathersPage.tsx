@@ -30,6 +30,7 @@ import {
 } from "../lib/fatherPageMeta";
 import { SITE_ORIGIN } from "../lib/siteOrigin";
 import sameAsData from "../data/fatherSameAs.json";
+import { FatherArt } from "../components/FatherArt";
 
 const SAME_AS = sameAsData as Record<string, string[]>;
 
@@ -275,6 +276,7 @@ function FatherProfile({ catalog, authorId }: { catalog: LoadedCatalog; authorId
           <JourneyList journey={journey} />
         )
       ) : null}
+      <FatherArt authorId={author.id} name={entry.name} />
       <Bookcase catalog={catalog} author={author} />
       <nav className="fathers-neighbours" aria-label="Fathers before and after">
         {before ? <NeighbourLink father={before} label="Earlier" /> : <span />}
@@ -441,7 +443,8 @@ function FathersIndex({ catalog }: { catalog: LoadedCatalog }) {
         );
       })}
       <p className="fathers-credit">
-        Portraits from <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>.
+        Portraits from <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>.{" "}
+        <Link to="/gallery">Art gallery</Link>.
       </p>
     </div>
   );

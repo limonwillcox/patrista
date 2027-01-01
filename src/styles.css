@@ -279,15 +279,15 @@ html[data-theme="night"] .site-switch.is-on { background: #e07a55; }
 
 /* Phones: the tabs move to a bar along the bottom of the screen. */
 .tabbar { display: none; }
-@media (max-width: 1080px) {
+@media (max-width: 1440px) {
   .brand-name { display: none; }
+  .site-tab { padding: 0 8px; font-size: 14px; }
 }
-/* Phones: the two tabs stay in the header; search folds into an icon and opens over the header. */
-@media (max-width: 760px) {
-  .site-header { display: flex; gap: 4px; }
-  .header-left { gap: 4px; }
-  .header-actions { margin-left: auto; }
-  .site-tab { padding: 0 9px; font-size: 15px; }
+/* Five tabs: fold the find bar so Gallery is not covered by the search field. */
+@media (max-width: 1280px) {
+  .header-link { display: none; }
+  .header-sep { display: none; }
+  .site-header .site-menu { display: block; }
   .site-search { display: none; width: auto; }
   .site-header .header-search-open { display: inline-flex; }
   .site-header.is-searching .header-left,
@@ -297,6 +297,13 @@ html[data-theme="night"] .site-switch.is-on { background: #e07a55; }
   .site-header.is-searching .header-actions { flex: 1; margin-left: 0; }
   .site-header.is-searching .site-search { display: flex; flex: 1; }
   .site-header.is-searching .header-search-close { display: inline-flex; font-size: 22px; }
+}
+/* Phones: the two tabs stay in the header; search folds into an icon and opens over the header. */
+@media (max-width: 760px) {
+  .site-header { display: flex; gap: 4px; }
+  .header-left { gap: 4px; }
+  .header-actions { margin-left: auto; }
+  .site-tab { padding: 0 6px; font-size: 14px; }
   /* On a phone the list is one column that scrolls as a whole. */
   .site-search .booklist.open { display: block; overflow-y: auto; }
   .site-search .booklist-eras, .site-search .booklist-works { max-height: none; overflow: visible; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siteTab } from "../src/lib/homeNav";
+import { headerReadsUrlQuery, siteTab } from "../src/lib/homeNav";
 
 describe("site tabs", () => {
   it("puts the front page, the library, each Father and church history under Fathers", () => {
@@ -24,5 +24,18 @@ describe("site tabs", () => {
     expect(siteTab("/church-historyx")).toBe(null);
     expect(siteTab("/about")).toBe(null);
     expect(siteTab("/search")).toBe(null);
+  });
+
+  it("gives Types and the art gallery their own tabs", () => {
+    expect(siteTab("/types")).toBe("types");
+    expect(siteTab("/gallery")).toBe("gallery");
+    expect(siteTab("/gallery/")).toBe("gallery");
+  });
+
+  it("does not copy the gallery search into the header find bar", () => {
+    expect(headerReadsUrlQuery("/gallery")).toBe(false);
+    expect(headerReadsUrlQuery("/gallery/")).toBe(false);
+    expect(headerReadsUrlQuery("/search")).toBe(true);
+    expect(headerReadsUrlQuery("/")).toBe(true);
   });
 });

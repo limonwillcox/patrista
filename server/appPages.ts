@@ -82,6 +82,14 @@ export const APP_PAGES: AppPage[] = [
     noindex: true
   },
   {
+    path: "/gallery",
+    title: "Art gallery of church history — Patrista",
+    description:
+      "Paintings, mosaics and icons of the Church Fathers and of biblical events, gathered from Wikimedia Commons under free licenses.",
+    bodyHtml:
+      '<div class="prose"><h1>Art gallery</h1><p>Paintings, mosaics and icons of the Church Fathers and of Scripture, from Wikimedia Commons.</p><p><a href="/gallery">Open the gallery</a></p></div>'
+  },
+  {
     path: "/types",
     title: "Types of Christ in Scripture — Patrista",
     description:
